@@ -1,0 +1,18 @@
+Linux: build with -std=c++NN, not -std=gnu++NN
+
+MNN sets -std=c++11 and -D__STRICT_ANSI__, but CMake's default GNU
+extensions append -std=gnu++11 after them. With GCC 16's libstdc++ that
+combination redefines the __int128 type traits and the build fails on its
+first source file.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -390,6 +390,8 @@ if (NOT MSVC)
+ endif()
+ 
+ if(CMAKE_SYSTEM_NAME MATCHES "^Linux")
++    # Keep CMake from appending -std=gnu++NN after -std=c++NN: GNU mode plus __STRICT_ANSI__ redefines __int128 traits in GCC 16+ libstdc++.
++    set(CMAKE_CXX_EXTENSIONS OFF)
+     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D__STRICT_ANSI__")
+     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^armv7")
+         add_definitions(-mfpu=neon)    #please define in project/cross-compile/arm.toolchain.cmake

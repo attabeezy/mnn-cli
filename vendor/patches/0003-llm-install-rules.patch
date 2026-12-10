@@ -1,0 +1,33 @@
+LLM: install libllm, llm_demo and llm_bench
+
+Upstream installs only libMNN, libMNN_Express and the headers. With these
+rules `cmake --install --prefix <dist>` produces a complete lib/ + include/
++ bin/ package, and the binaries' install RPATH ($ORIGIN/../lib, or
+@loader_path/../lib on macOS) lets them run from it as-is.
+
+--- a/transformers/llm/engine/CMakeLists.txt
++++ b/transformers/llm/engine/CMakeLists.txt
+@@ -54,6 +54,7 @@ if (MNN_SEP_BUILD)
+     else()
+         add_library(llm STATIC ${SRCS})
+     endif()
++    install(TARGETS llm LIBRARY DESTINATION lib ARCHIVE DESTINATION lib RUNTIME DESTINATION bin)
+     list(APPEND LLM_DEPS llm)
+ else()
+     add_library(llm OBJECT ${SRCS})
+@@ -154,6 +155,15 @@ if(MNN_LLM_BUILD_DEMO)
+         target_link_libraries(qwen3_tts_demo ${LLM_DEPS})
+     endif()
+     target_link_libraries(tokenizer_demo ${LLM_DEPS})
++
++    # Installed binaries find the installed libs next to them, so an install prefix runs as-is.
++    if (APPLE)
++        set(LLM_TOOLS_RPATH "@loader_path/../lib")
++    else()
++        set(LLM_TOOLS_RPATH "$ORIGIN/../lib")
++    endif()
++    set_target_properties(llm_demo llm_bench PROPERTIES INSTALL_RPATH "${LLM_TOOLS_RPATH}")
++    install(TARGETS llm_demo llm_bench RUNTIME DESTINATION bin)
+ endif()
+ 
+ option(MNN_LLM_BUILD_TEST "Build LLM unit tests" OFF)

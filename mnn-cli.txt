@@ -1,0 +1,61 @@
+Here is a complete Python project structure and architecture blueprint using Typer and Rich that automates all four pain points end-to-end.
+
+1. Recommended Directory Layout
+
+Organize your repository as an installable Python package (pyproject.toml) with isolated modules for each stage of the pipeline:
+Show Code
+Download diagram SVG
+
+2. Core Implementation Blueprint (cli.py & Modules)
+
+
+A. Building Android .so Libraries (core/builder.py)
+
+Automate the NDK toolchain and MNN's low-memory CMake flags so users never have to look up build flags again:
+• Toolchain Check: Check ANDROID_NDK_HOME (or auto-download the pinned NDK r27c into ~/.mnn-cli/ndk/).
+• Pinned Build Command:python
+cmake_args = [
+    "cmake", "..",
+    f"-DCMAKE_TOOLCHAIN_FILE={ndk_path}/build/cmake/android.toolchain.cmake",
+    "-DANDROID_ABI=arm64-v8a",
+    "-DANDROID_PLATFORM=android-24",
+    "-DMNN_BUILD_LLM=ON",
+    "-DMNN_LOW_MEMORY=ON",
+    "-DMNN_CPU_WEIGHT_DEQUANT_GEMM=ON",
+    "-DMNN_SUPPORT_TRANSFORMER_FUSE=ON",
+    "-DMNN_ARM82=ON",  # Critical for Cortex-A55 dot-product speed (e.g., Galaxy A04s)
+    "-DMNN_OPENCL=OFF", # Keeps binary small & avoids buggy budget GPUs
+]
+Use code with caution.
+• Output Packaging: Copy libMNN.so, libMNN_Express.so, libllm.so, and the include/MNN/ headers into a clean ~/.mnn-cli/dist/android-arm64-v8a/ folder.
+
+B. Converting Hugging Face Models (core/converter.py)
+
+Keep heavy ML dependencies (torch, transformers, onnx) isolated from the CLI itself:
+• Create a dedicated internal virtual environment at ~/.mnn-cli/export-venv/ on first run.
+• Run MNN's transformers/llm/export/llmexport.py inside that venv with device-aware defaults:
+	• --profile low-ram (3GB–4GB phones): Forces --quant_bit 4, --quant_block 64, and generates a config.json pre-configured with "use_mmap": true and "thread_num": 4.
+
+C. Generating Android Project Boilerplate (core/scaffolder.py)
+
+Use Jinja2 templates to inject MNN directly into an existing Android Studio project (mnn scaffold ./MyAndroidApp):
+• Copies the pre-built .so files into app/src/main/jniLibs/arm64-v8a/ and headers into app/src/main/cpp/include/.
+• Generates mnn_jni.cpp (handling MNN::Transformer::Llm::createLLM and streaming token callbacks back to Kotlin) and MnnLlmEngine.kt (exposing a clean Kotlin Flow<String> for UI consumption).
+
+D. ADB Pushing & Benchmarking (core/adb_runner.py)
+
+Before pushing gigabytes of weights, inspect the connected device via adb shell:
+1. Preflight Hardware Check:
+	• Run adb shell getprop ro.product.cpu.abi (verify arm64-v8a).
+	• Run adb shell cat /proc/meminfo | grep MemAvailable to check real free RAM. If model_size_mb > available_ram_mb * 0.75, warn the user before running.
+2. Push & Benchmark:
+	• Push llm_demo (compiled alongside the .so files) and the exported model folder to /data/local/tmp/mnn_bench/.
+	• Execute adb shell "LD_LIBRARY_PATH=/data/local/tmp/mnn_bench ./llm_demo config.json prompt.txt" and parse prefill (prompt_tok/s) and decode (gen_tok/s) speeds into a Rich summary table.
+
+3. Suggested Build Order (MVP to Full Tool)
+
+1. Step 1 (mnn doctor & build-lib): Get the NDK check + CMake .so and llm_demo compilation working reliably first, since both the Android app and ADB benchmark depend on these binaries.
+2. Step 2 (mnn bench): Add ADB device RAM detection + llm_demo pushing so you can immediately test models on your Galaxy A04s.
+3. Step 3 (mnn convert): Wrap llmexport.py with the --profile low-ram preset.
+4. Step 4 (mnn scaffold): Add the Jinja2 C++/Kotlin JNI generator once your C++ wrapper code is tested and stable.
+Would you like to start with the pyproject.toml + cli.py starter code, or the C++ JNI + Kotlin boilerplate templates (mnn_jni.cpp & MnnLlmEngine.kt)?

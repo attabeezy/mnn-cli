@@ -1,0 +1,2 @@
+# Keep bytes as they are: vendor/mnn must match upstream plus patches, and patches must apply.
+vendor/** -text

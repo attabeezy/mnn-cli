@@ -1,0 +1,29 @@
+Android: align shared libs and executables to 16 KB pages
+
+Adds MNN_ANDROID_16KB_PAGE (default ON), which links every Android target
+with -Wl,-z,max-page-size=16384. NDK r28+ already does this by default; the
+flag makes r27 and older produce the same result. Google Play requires
+16 KB support for app updates from 2027-02-01.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -328,6 +328,7 @@ option(MNN_BUILD_BENCHMARK "Build benchmark or not" OFF)
+ option(MNN_BUILD_TEST "Build tests or not" OFF)
+ option(MNN_BUILD_FOR_ANDROID_COMMAND "Build from command" OFF)
+ option(MNN_USE_LOGCAT "Use Logcat intead of print for info" ON)
++option(MNN_ANDROID_16KB_PAGE "Align Android shared libs and executables to 16 KB pages (Android 15+ devices, Google Play)" ON)
+ set (MNN_HIDDEN FALSE)
+ IF(CMAKE_BUILD_TYPE MATCHES Debug)
+ ELSE()
+@@ -449,6 +450,11 @@ if(CMAKE_SYSTEM_NAME MATCHES "^Android")
+     IF (NOT MNN_BUILD_FOR_ANDROID_COMMAND)
+         set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${NATIVE_LIBRARY_OUTPUT}/${ANDROID_ABI})
+     ENDIF()
++    # NDK r28+ already aligns to 16 KB; the explicit flag makes r27 and older produce the same result.
++    IF(MNN_ANDROID_16KB_PAGE)
++        set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
++        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
++    ENDIF()
+ endif()
+ 
+ if(${CMAKE_SYSTEM_NAME} MATCHES "^Linux")

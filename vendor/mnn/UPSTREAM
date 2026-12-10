@@ -1,0 +1,6 @@
+repository: https://github.com/alibaba/MNN
+commit: 6b44e230d3aef190f4a68b62199217c275a05b3a
+date: 2026-12-03
+subject: [Infra:Test] Add RISC-V RVV CI (#5263)
+backends: cpu arm82 metal coreml opencl vulkan opengl nnapi qnn hexagon hiai neuropilot rknn tensorrt musa
+patches: 0001-linux-gcc16-strict-ansi.patch 0002-android-16kb-page-alignment.patch 0003-llm-install-rules.patch 
