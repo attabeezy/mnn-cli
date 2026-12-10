@@ -308,3 +308,41 @@ def bench(
     table.add_row("prefill", count(result.prompt_tokens), f"{result.prefill_tps:.2f}")
     table.add_row("decode", count(result.decode_tokens), f"{result.decode_tps:.2f}")
     console.print(table)
+
+
+@app.command()
+def scaffold(
+    project_dir: Annotated[Path, typer.Option("--project-dir", help="Root folder of your Android project.")],
+    package_name: Annotated[str, typer.Option("--package-name", help="Kotlin package for MnnLlmEngine, e.g. com.example.app.")],
+    lib_dir: Annotated[
+        Optional[Path], typer.Option("--lib-dir", help="A build-lib output folder. Default: ~/.mnn-cli/dist/android-arm64-v8a.")
+    ] = None,
+    module: Annotated[str, typer.Option("--module", help="App module folder inside the project.")] = "app",
+    ndk: NdkOption = None,
+) -> None:
+    """Add the MNN libraries, headers, a JNI bridge and a Kotlin engine to an Android project."""
+    from .core.scaffolder import ScaffoldError, Scaffolder, gradle_snippet
+    from .platforms.android import resolve_ndk
+
+    libs = lib_dir or paths.dist_dir("android-arm64-v8a")
+    try:
+        result = Scaffolder(libs, project_dir, package_name, module).run()
+    except (ScaffoldError, OSError) as err:
+        console.print(f"Scaffold failed: {err}", style="red", markup=False)
+        raise typer.Exit(1) from err
+
+    console.print(f"Wrote {len(result.written)} files into {result.module_dir}", style="green", markup=False)
+    if result.unchanged:
+        console.print(f"{len(result.unchanged)} files were already up to date")
+    if result.kept:
+        console.print(
+            f"Left {len(result.kept)} existing files that differ untouched; delete them and rerun to replace them:",
+            style="yellow",
+        )
+        for path in result.kept:
+            console.print(f"  {path.relative_to(result.module_dir)}", markup=False, highlight=False)
+
+    found = resolve_ndk(ndk).ndk
+    version = ".".join(map(str, found.version)) if found else None
+    console.print(f"\nAdd this to {module}/build.gradle.kts (mnn-cli does not edit Gradle files):\n")
+    console.print(gradle_snippet(version), markup=False, highlight=False, soft_wrap=True)
