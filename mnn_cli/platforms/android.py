@@ -9,10 +9,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .. import paths
 from ..util import format_version, parse_version, run
 from .base import COMMON_CMAKE_FLAGS, Check, Platform, PlatformInfo, Status, ToolchainError
+
+if TYPE_CHECKING:
+    from ..core.runner import BaseRunner
 
 # MNN's own release CI and Android apps build with r27c; it is the NDK MNN is actually tested against.
 PREFERRED_NDK = (27, 2, 12479018)
@@ -240,6 +244,11 @@ class AndroidPlatform(Platform):
 
     def validate_toolchain(self) -> list[Check]:
         return [self._ndk_check(), *self._device_checks()]
+
+    def bench_runner(self) -> type[BaseRunner]:
+        from ..core.runner import AdbRunner
+
+        return AdbRunner
 
     def build_checks(self) -> list[Check]:
         return [self._ndk_check()]

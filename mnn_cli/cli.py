@@ -11,7 +11,7 @@ from rich.table import Table
 from . import __version__, paths
 from .core.builder import Builder, BuildError, default_jobs
 from .core.doctor import host_checks, run_doctor, source_checks
-from .platforms import Check, Platform, PlatformFactory, Status, ToolchainError, UnknownTarget
+from .platforms import Check, Platform, PlatformFactory, Status, ToolchainError, UnknownTarget, host_target_id
 
 app = typer.Typer(
     help=(
@@ -256,3 +256,55 @@ def convert(
     size = sum(f.stat().st_size for f in result.files)
     console.print(f"[green]Converted to {result.output}[/green] ({result.profile}, {size / 1e6:.0f} MB)")
     console.print(f"  try it: ~/.mnn-cli/dist/<target>/bin/llm_demo {result.output}/config.json prompt.txt", highlight=False)
+
+
+@app.command()
+def bench(
+    model_dir: Annotated[Path, typer.Option("--model-dir", "-m", help="A model folder written by `mnn convert`.")],
+    prompt: Annotated[Optional[str], typer.Option("--prompt", help="Text to generate from.")] = None,
+    max_tokens: Annotated[int, typer.Option("--max-tokens", min=1, help="Tokens to generate.")] = 128,
+    target: TargetOption = None,
+    device_id: DeviceOption = None,
+) -> None:
+    """Measure prefill and decode speed with llm_demo, here or on an Android device (--target android)."""
+    from .core.runner import DEFAULT_PROMPT, BenchError
+
+    # --device-id only means something over adb, so it implies Android.
+    platform = _detect(target or ("android" if device_id else None))
+    target_id = platform.target_id
+    if platform.info().os != "android":
+        try:
+            host = host_target_id()
+        except UnknownTarget as err:
+            raise typer.BadParameter(str(err), param_hint="--target") from err
+        if target_id != host:
+            raise typer.BadParameter(f"{target_id} can't run on this {host} machine", param_hint="--target")
+
+    with console.status(f"Benchmarking on {target_id}") as status:
+        def on_stage(stage: str) -> None:
+            console.print(f"[bold]{stage}[/bold]")
+            status.update(stage)
+
+        def on_warning(message: str) -> None:
+            console.print(f"Warning: {message}", style="yellow", markup=False)
+
+        runner = platform.bench_runner()(
+            paths.dist_dir(target_id), device_id=device_id, on_stage=on_stage, on_warning=on_warning
+        )
+        try:
+            result = runner.run(model_dir, DEFAULT_PROMPT if prompt is None else prompt, max_tokens)
+        except BenchError as err:
+            status.stop()
+            if err.tail:
+                console.print("\n".join(err.tail), markup=False, highlight=False)
+            console.print(f"Bench failed: {err}", style="red", markup=False)
+            raise typer.Exit(1) from err
+
+    table = Table(title=f"{model_dir.expanduser().resolve().name} on {target_id}", title_justify="left")
+    table.add_column("Stage")
+    table.add_column("Tokens", justify="right")
+    table.add_column("Speed (tok/s)", justify="right")
+    count = lambda n: "?" if n is None else str(n)
+    table.add_row("prefill", count(result.prompt_tokens), f"{result.prefill_tps:.2f}")
+    table.add_row("decode", count(result.decode_tokens), f"{result.decode_tps:.2f}")
+    console.print(table)

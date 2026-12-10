@@ -8,6 +8,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..core.runner import BaseRunner
 
 
 class Status(str, Enum):
@@ -65,6 +69,12 @@ class Platform(ABC):
 
     @abstractmethod
     def validate_toolchain(self) -> list[Check]: ...
+
+    def bench_runner(self) -> type[BaseRunner]:
+        """How `mnn bench` runs llm_demo for this target: on this machine unless a subclass says otherwise."""
+        from ..core.runner import LocalRunner
+
+        return LocalRunner
 
     def build_checks(self) -> list[Check]:
         """The subset of validate_toolchain that build-lib needs (no device checks)."""
