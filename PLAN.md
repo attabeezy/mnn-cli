@@ -203,13 +203,13 @@ Args: `--model` (HF repo ID or local path), `--output`, `--profile` (`low-ram | 
 - **Verified:** Qwen3-0.6B → 4-bit: 337 MB `llm.mnn.weight`, runs in `llm_demo` on linux-x86_64 (prefill 114 tok/s, decode 33 tok/s).
 
 ### `mnn bench`
-Args: `--model-dir`, `--prompt`, `--device-id` (ADB serial, omit for local), `--target`
+Args: `--model-dir`, `--prompt`, `--max-tokens` (default 128), `--device-id` (ADB serial; implies Android), `--target`
 
 Dispatches via `platform.bench_runner()`:
-- **`LocalRunner`** (Linux/macOS): RAM preflight via `/proc/meminfo` or `vm_stat`, runs `dist/{target}/bin/llm_demo {model-dir}/config.json {prompt-file}`
+- **`LocalRunner`** (Linux/macOS): RAM preflight via `/proc/meminfo` or `vm_stat`, runs `dist/{target}/bin/llm_demo {model-dir}/config.json {prompt-file} {max-tokens}` in a temporary folder, so `llm_demo`'s weight cache doesn't pile up
 - **`AdbRunner`** (Android): RAM preflight via `adb shell cat /proc/meminfo`, pushes `bin/llm_demo`, `lib/*.so` and the model to `/data/local/tmp/mnn_bench/`, runs with `LD_LIBRARY_PATH=/data/local/tmp/mnn_bench`, then cleans up
 
-Both share `_parse_bench_output(raw)` → `(prefill_tps, decode_tps)`, which matches the lines `llm_demo` prints:
+Both share `parse_bench_output(raw)` → `BenchResult` (speeds and token counts), which matches the lines `llm_demo` prints:
 
 ```
 prefill speed = 123.45 tok/s
@@ -219,7 +219,7 @@ prefill speed = 123.45 tok/s
 The CLI renders a Rich table. Later: an option to run `llm_bench` instead, for repeated, more controlled runs.
 
 ### `mnn scaffold` (optional, Android-focused)
-Args: `--project-dir`, `--lib-dir` (default `~/.mnn-cli/dist/android-arm64-v8a/`), `--package-name`
+Args: `--project-dir`, `--lib-dir` (default `~/.mnn-cli/dist/android-arm64-v8a/`), `--package-name`, `--module` (default `app`), `--ndk` (only names the `ndkVersion` in the printed Gradle snippet)
 
 `--lib-dir` is the build output folder, named by target ID. Inside the Android project, libs still go to the ABI-named `jniLibs/arm64-v8a/`, because Gradle requires that name.
 
@@ -227,7 +227,8 @@ Args: `--project-dir`, `--lib-dir` (default `~/.mnn-cli/dist/android-arm64-v8a/`
 - Copies `lib/*.so` → `jniLibs/arm64-v8a/`
 - Copies `include/` → `cpp/include/`
 - Renders Jinja2 templates `mnn_jni.cpp`, `MnnLlmEngine.kt` and `CMakeLists.txt`, adapted from MnnLlmChat's `llm_mnn_jni.cpp` / `llm_session.cpp`. The generated `CMakeLists.txt` also sets `-Wl,-z,max-page-size=16384`, so the app's own JNI library is 16 KB-aligned too.
-- Never overwrites existing files (`_write_if_absent`)
+- Never overwrites existing files (`_write_if_absent`); files that differ are listed so they can be deleted and rewritten
+- Does not edit Gradle files; it prints the lines to add
 
 ---
 
@@ -246,9 +247,9 @@ Args: `--project-dir`, `--lib-dir` (default `~/.mnn-cli/dist/android-arm64-v8a/`
 0. **Done:** vendor a trimmed, patched, CPU-only MNN at `vendor/mnn/` with `scripts/sync-mnn.sh`, and verify Linux and Android builds from it install the expected layout.
 1. **Done:** `pyproject.toml` + `platforms/base.py` + `platforms/linux.py` + `platforms/android.py` + `core/doctor.py` + `cli.py` (doctor command). `platforms/macos.py` landed here too, untested.
 2. **Done:** `core/builder.py` + `core/ndk_download.py` + `cli.py` (build-lib command)
-3. `core/runner.py` + `cli.py` (bench command)
+3. **Done:** `core/runner.py` + `cli.py` (bench command). Not yet run on a phone.
 4. **Done (before 3):** `core/converter.py` + `cli.py` (convert command)
-5. `core/scaffolder.py` + `templates/android/` + `cli.py` (scaffold command)
+5. **Done:** `core/scaffolder.py` + `templates/android/` + `cli.py` (scaffold command). A sample app builds; not yet run on a phone.
 
 ---
 
