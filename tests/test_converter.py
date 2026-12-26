@@ -1,6 +1,7 @@
 """Converter tests swap the subprocess runner for a fake, so no venv, torch or network is needed."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -169,6 +170,7 @@ def test_bundled_source_has_llmexport():
     assert (conv.export_dir(src) / "requirements.txt").is_file()
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="ELF and GNU ld only; convert clears execstack on Linux only")
 def test_clear_execstack_on_real_elf(tmp_path):
     import shutil as sh
     import subprocess
