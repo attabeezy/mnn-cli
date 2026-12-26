@@ -16,8 +16,10 @@ A trimmed, patched copy of MNN ships inside the package, so building needs no MN
 ## Install
 
 ```bash
-pip install .
+pip install mnn-cli
 ```
+
+Or from a clone of this repository: `pip install .`
 
 ## Use it
 
@@ -102,6 +104,8 @@ Targets: `linux-x86_64`, `linux-aarch64`, `macos-arm64`, `macos-x86_64`, `androi
 ## Development
 
 ```bash
+git clone https://github.com/attabeezy/mnn-cli
+cd mnn-cli
 pip install -e ".[dev]"
 ```
 
@@ -109,4 +113,4 @@ pip install -e ".[dev]"
 pytest
 ```
 
-MNN is updated with `scripts/sync-mnn.sh`; see [vendor/README.md](vendor/README.md). mnn-cli is MIT-licensed ([LICENSE](LICENSE)); the vendored MNN is Apache-2.0 ([vendor/mnn/LICENSE.txt](vendor/mnn/LICENSE.txt)).
+MNN is updated with `scripts/sync-mnn.sh`; see [vendor/README.md](https://github.com/attabeezy/mnn-cli/blob/main/vendor/README.md). mnn-cli is MIT-licensed ([LICENSE](https://github.com/attabeezy/mnn-cli/blob/main/LICENSE)); the vendored MNN is Apache-2.0 ([vendor/mnn/LICENSE.txt](https://github.com/attabeezy/mnn-cli/blob/main/vendor/mnn/LICENSE.txt)).
