@@ -7,6 +7,9 @@ name = "mnn-cli"
 dynamic = ["version"]
 description = "Build, convert, benchmark and package MNN LLMs for Linux, macOS and Android"
 requires-python = ">=3.11"
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE", "vendor/mnn/LICENSE.txt"]
+readme = "README.md"
 dependencies = [
     "typer>=0.12",
     "rich>=13",

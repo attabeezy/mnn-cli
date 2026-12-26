@@ -109,4 +109,4 @@ pip install -e ".[dev]"
 pytest
 ```
 
-MNN is updated with `scripts/sync-mnn.sh`; see [vendor/README.md](vendor/README.md). The vendored MNN is Apache-2.0 ([vendor/mnn/LICENSE.txt](vendor/mnn/LICENSE.txt)).
+MNN is updated with `scripts/sync-mnn.sh`; see [vendor/README.md](vendor/README.md). mnn-cli is MIT-licensed ([LICENSE](LICENSE)); the vendored MNN is Apache-2.0 ([vendor/mnn/LICENSE.txt](vendor/mnn/LICENSE.txt)).
